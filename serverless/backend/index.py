@@ -597,6 +597,10 @@ def move_document(document_id: str, filename: str) -> int:
     return int(getattr(response, "matched_records", 0) or 0)
 
 
+LIST_DOCUMENTS_PAGE = 1000  # Pinecone's cap on matches per query when metadata is included
+LIST_DOCUMENTS_MAX = 10_000  # Pinecone's cap on the values in one "$nin" filter
+
+
 def list_documents() -> list[dict[str, Any]]:
     """Best-effort listing using the 'is_first_chunk' marker.
 
@@ -604,28 +608,39 @@ def list_documents() -> list[dict[str, Any]]:
     """
     index = get_pinecone_index()
 
-    # top_k bounds how many documents the sidebar can list. A zero vector makes
-    # the match order arbitrary, so anything above the document count returns
-    # them all; 1000 comfortably covers a student's whole course library while
-    # keeping the query fast.
-    results = index.query(
-        vector=[0.0] * config.EMBEDDING_DIMENSIONS,
-        top_k=1000,
-        include_metadata=True,
-        filter={"is_first_chunk": {"$eq": True}},
-    )
-
+    # Pinecone returns at most 1000 matches per query when metadata is included, so a
+    # larger library is read in pages: each query skips the documents already seen
+    # (a "$nin" filter, which Pinecone limits to 10,000 values) until one comes back
+    # short. A zero vector makes the match order arbitrary, which is fine here.
     documents: list[dict[str, Any]] = []
-    for m in results.matches:
-        md = m.metadata or {}
-        documents.append(
-            {
-                "id": md.get("document_id"),
-                "filename": md.get("filename"),
-                "chunks": md.get("total_chunks", 1),
-                "uploaded_at": md.get("uploaded_at", ""),
-            }
+    seen: set[str] = set()
+    while len(seen) < LIST_DOCUMENTS_MAX:
+        query_filter: dict[str, Any] = {"is_first_chunk": {"$eq": True}}
+        if seen:
+            query_filter["document_id"] = {"$nin": sorted(seen)}
+        results = index.query(
+            vector=[0.0] * config.EMBEDDING_DIMENSIONS,
+            top_k=LIST_DOCUMENTS_PAGE,
+            include_metadata=True,
+            filter=query_filter,
         )
+        before = len(seen)
+        for m in results.matches:
+            md = m.metadata or {}
+            document_id = md.get("document_id")
+            if not document_id or document_id in seen:
+                continue
+            seen.add(document_id)
+            documents.append(
+                {
+                    "id": document_id,
+                    "filename": md.get("filename"),
+                    "chunks": md.get("total_chunks", 1),
+                    "uploaded_at": md.get("uploaded_at", ""),
+                }
+            )
+        if len(results.matches) < LIST_DOCUMENTS_PAGE or len(seen) == before:
+            break
 
     return documents
 

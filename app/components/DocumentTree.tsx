@@ -536,6 +536,15 @@ export default function DocumentTree({
                   <Pencil className="w-4 h-4 text-columbia-600" />
                 </button>
                 {folderDocIds.length > 0 && (
+                  <button
+                    onClick={() => onSelectionChange([...folderDocIds])}
+                    className="opacity-0 group-hover:opacity-100 px-1.5 py-0.5 text-xs font-medium text-columbia-700 hover:bg-columbia-100 rounded transition-all"
+                    title="Search only this folder: ticks it and unticks everything else"
+                  >
+                    Only
+                  </button>
+                )}
+                {folderDocIds.length > 0 && (
                   <div
                     className={`w-5 h-5 rounded border-2 flex items-center justify-center cursor-pointer transition-all opacity-0 group-hover:opacity-100 ${
                       allFolderSelected
@@ -604,8 +613,26 @@ export default function DocumentTree({
         ) : (
           <>
             <span className="text-xs text-slate-500">
-              {isEmpty ? 'Your documents' : 'Drag to move documents and folders'}
+              {isEmpty ? 'Your documents' : 'Drag to move'}
             </span>
+            {documents.length > 0 && (
+              <span className="flex items-center gap-2 text-xs font-medium text-columbia-700">
+                <button
+                  onClick={() => onSelectionChange(documents.map((d) => d.id))}
+                  className="hover:text-columbia-800"
+                  title="Tick every document: questions search all of them"
+                >
+                  All
+                </button>
+                <button
+                  onClick={() => onSelectionChange([])}
+                  className="hover:text-columbia-800"
+                  title="Untick every document, then tick the folders you want"
+                >
+                  None
+                </button>
+              </span>
+            )}
             <button
               onClick={() => startCreate(TOP_LEVEL)}
               disabled={busy}

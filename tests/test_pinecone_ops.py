@@ -186,3 +186,55 @@ def test_query_similar_without_a_selection_searches_everything() -> None:
         None,
         {"document_id": {"$in": ["doc_1", "doc_2"]}},
     ]
+
+
+class FakePagedIndex:
+    """A Pinecone index holding first chunks; answers like Pinecone, 1000 matches at most."""
+
+    def __init__(self, count: int) -> None:
+        """Hold ``count`` documents."""
+        self.ids = [f"doc_{i:05d}" for i in range(count)]
+        self.query_calls: list[dict[str, Any]] = []
+
+    def query(self, **kwargs: Any) -> SimpleNamespace:
+        """Skip documents excluded by ``$nin`` and cap the answer at ``top_k``."""
+        self.query_calls.append(kwargs)
+        skip = set(kwargs["filter"].get("document_id", {}).get("$nin", []))
+        wanted = [i for i in self.ids if i not in skip][: kwargs["top_k"]]
+        return SimpleNamespace(
+            matches=[
+                SimpleNamespace(
+                    metadata={"document_id": i, "filename": f"{i}.pdf", "total_chunks": 2}
+                )
+                for i in wanted
+            ]
+        )
+
+
+def test_list_documents_returns_more_than_one_page() -> None:
+    """A library of 2,600 documents is listed in full, over three queries."""
+    fake = FakePagedIndex(2600)
+    with mock.patch.object(backend, "get_pinecone_index", return_value=fake):
+        documents = backend.list_documents()
+    assert len(documents) == 2600
+    assert len({d["id"] for d in documents}) == 2600
+    assert len(fake.query_calls) == 3
+    assert "document_id" not in fake.query_calls[0]["filter"]
+
+
+def test_list_documents_small_library_needs_one_query() -> None:
+    """Fewer than 1,000 documents are read with a single, unfiltered query."""
+    fake = FakePagedIndex(40)
+    with mock.patch.object(backend, "get_pinecone_index", return_value=fake):
+        documents = backend.list_documents()
+    assert len(documents) == 40
+    assert len(fake.query_calls) == 1
+
+
+def test_list_documents_exactly_one_page_stops_after_an_empty_second_query() -> None:
+    """A library of exactly 1,000 documents ends cleanly on the empty follow-up."""
+    fake = FakePagedIndex(1000)
+    with mock.patch.object(backend, "get_pinecone_index", return_value=fake):
+        documents = backend.list_documents()
+    assert len(documents) == 1000
+    assert len(fake.query_calls) == 2
