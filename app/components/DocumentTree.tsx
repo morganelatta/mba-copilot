@@ -477,7 +477,7 @@ export default function DocumentTree({
             onDragOver={(e) => dragOver(e, node.path)}
             onDragLeave={(e) => dragLeave(e, node.path)}
             onDrop={(e) => drop(e, node.path)}
-            className={`flex items-center gap-2 px-3 py-2.5 cursor-pointer group transition-colors ${
+            className={`relative flex items-center gap-2 px-3 py-2.5 cursor-pointer group transition-colors ${
               isDropTarget ? 'bg-columbia-100 ring-2 ring-inset ring-columbia-400' : 'bg-white hover:bg-columbia-50'
             }`}
             style={{ paddingLeft }}
@@ -516,37 +516,49 @@ export default function DocumentTree({
             </div>
             {!isRenaming && (
               <>
-                <button
-                  onClick={() => startCreate(node.path)}
-                  disabled={busy}
-                  className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-columbia-100 rounded transition-all"
-                  title="New folder inside"
-                >
-                  <FolderPlus className="w-4 h-4 text-columbia-600" />
-                </button>
-                <button
-                  onClick={() => {
-                    setEditing({ mode: 'rename', path: node.path });
-                    setError(null);
-                  }}
-                  disabled={busy}
-                  className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-columbia-100 rounded transition-all"
-                  title="Rename folder"
-                >
-                  <Pencil className="w-4 h-4 text-columbia-600" />
-                </button>
-                {folderDocIds.length > 0 && (
+                {/* The hover actions float over the row instead of taking room from the
+                    folder name, which has none to spare in a narrow sidebar. */}
+                <span className="absolute right-10 top-1/2 -translate-y-1/2 hidden group-hover:flex items-center rounded bg-columbia-50 shadow-sm">
                   <button
-                    onClick={() => onSelectionChange([...folderDocIds])}
-                    className="opacity-0 group-hover:opacity-100 px-1.5 py-0.5 text-xs font-medium text-columbia-700 hover:bg-columbia-100 rounded transition-all"
-                    title="Search only this folder: ticks it and unticks everything else"
+                    onClick={() => startCreate(node.path)}
+                    disabled={busy}
+                    className="p-1.5 hover:bg-columbia-100 rounded transition-all"
+                    title="New folder inside"
                   >
-                    Only
+                    <FolderPlus className="w-4 h-4 text-columbia-600" />
                   </button>
-                )}
+                  <button
+                    onClick={() => {
+                      setEditing({ mode: 'rename', path: node.path });
+                      setError(null);
+                    }}
+                    disabled={busy}
+                    className="p-1.5 hover:bg-columbia-100 rounded transition-all"
+                    title="Rename folder"
+                  >
+                    <Pencil className="w-4 h-4 text-columbia-600" />
+                  </button>
+                  {folderDocIds.length > 0 && (
+                    <button
+                      onClick={() => onSelectionChange([...folderDocIds])}
+                      className="px-1.5 py-0.5 text-xs font-medium text-columbia-700 hover:bg-columbia-100 rounded transition-all"
+                      title="Search only this folder: ticks it and unticks everything else"
+                    >
+                      Only
+                    </button>
+                  )}
+                  <button
+                    onClick={() => deleteFolder(node)}
+                    disabled={busy}
+                    className="p-1.5 hover:bg-red-50 rounded transition-all"
+                    title="Delete folder"
+                  >
+                    <Trash2 className="w-4 h-4 text-red-500 hover:text-red-600" />
+                  </button>
+                </span>
                 {folderDocIds.length > 0 && (
                   <div
-                    className={`w-5 h-5 rounded border-2 flex items-center justify-center cursor-pointer transition-all opacity-0 group-hover:opacity-100 ${
+                    className={`w-5 h-5 flex-shrink-0 rounded border-2 flex items-center justify-center cursor-pointer transition-all opacity-0 group-hover:opacity-100 ${
                       allFolderSelected
                         ? 'bg-columbia-600 border-columbia-600 shadow-sm opacity-100'
                         : someFolderSelected
@@ -561,14 +573,6 @@ export default function DocumentTree({
                     )}
                   </div>
                 )}
-                <button
-                  onClick={() => deleteFolder(node)}
-                  disabled={busy}
-                  className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-red-50 rounded transition-all"
-                  title="Delete folder"
-                >
-                  <Trash2 className="w-4 h-4 text-red-500 hover:text-red-600" />
-                </button>
               </>
             )}
           </div>
